@@ -31,14 +31,14 @@ public struct USDZLowLevelMeshImporter {
     @MainActor public init(entityNamed name: String, in bundle: Bundle? = nil, descriptor: LowLevelMesh.Descriptor = Vertex.descriptor) async throws {
         try self.init(rootEntity: try await Entity(named: name, in: bundle), descriptor: descriptor)
     }
-    @MainActor public init(rootEntity root: Entity, descriptor: LowLevelMesh.Descriptor = Vertex.descriptor) throws {
+    @MainActor public init(rootEntity root: Entity, descriptor: LowLevelMesh.Descriptor = Vertex.descriptor, loadJointInfluences: Bool = true) throws {
         var mesh: LowLevelMesh?
         var materials: [any RealityKit.Material] = []
         var verticesCount: Int = 0
         var indicesCount: Int = 0
         func recursive(on entity: Entity) throws {
             if case let me as ModelEntity = entity {
-                let ll = try Self.init(model: me, meshAccumulated: mesh, materialsAccumulated: materials, verticesCountAccumulated: verticesCount, indicesCountAccumulated: indicesCount, rootFromModelTransform: root.convert(transform: .identity, from: me), descriptor: descriptor)
+                let ll = try Self.init(model: me, meshAccumulated: mesh, materialsAccumulated: materials, verticesCountAccumulated: verticesCount, indicesCountAccumulated: indicesCount, rootFromModelTransform: root.convert(transform: .identity, from: me), descriptor: descriptor, loadJointInfluences: loadJointInfluences)
                 mesh = ll.mesh
                 materials = ll.materials
                 verticesCount = ll.verticesCount
@@ -58,7 +58,7 @@ public struct USDZLowLevelMeshImporter {
         try self.init(model: usdz)
     }
     /// init from USDZ, or, hierarchical ModelEntities. For accumulation, mesh and materials are parameterized, and rootFromModelTransform for converting hierarycial position.
-    @MainActor public init(model: ModelEntity, meshAccumulated: LowLevelMesh? = nil, materialsAccumulated: [any RealityKit.Material] = [], verticesCountAccumulated: Int = 0, indicesCountAccumulated: Int = 0, rootFromModelTransform: Transform = .identity, descriptor: LowLevelMesh.Descriptor = Vertex.descriptor) throws {
+    @MainActor public init(model: ModelEntity, meshAccumulated: LowLevelMesh? = nil, materialsAccumulated: [any RealityKit.Material] = [], verticesCountAccumulated: Int = 0, indicesCountAccumulated: Int = 0, rootFromModelTransform: Transform = .identity, descriptor: LowLevelMesh.Descriptor = Vertex.descriptor, loadJointInfluences: Bool = true) throws {
         let model = model.model!
         let meshModels = model.mesh.contents.models
         let meshInstances = model.mesh.contents.instances
@@ -101,7 +101,7 @@ public struct USDZLowLevelMeshImporter {
                     let normals = part.normals?.elements
                     let tangents = part.tangents?.elements
                     let bitangents = part.bitangents?.elements
-                    let jointInfluences = part.jointInfluences?.influences.elements
+                    let jointInfluences = loadJointInfluences ? part.jointInfluences?.influences.elements : nil
                     let influencesPerVertex = (jointInfluences?.count ?? 0) / positions.count
                     if uvs != nil { NSLog("%@", "uv found on part") }
                     if normals != nil { NSLog("%@", "normals found on part") }

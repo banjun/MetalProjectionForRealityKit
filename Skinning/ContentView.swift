@@ -17,10 +17,13 @@ struct ContentView: View {
             @Bindable var appModel = appModel
             HStack(spacing: 100) {
                 Toggle(isOn: $appModel.showsRealityKitIK) {
-                    Text("Show RealityKit IK").padding(20)
+                    Text("RealityKit IK / Rendering").padding(20)
                 }
                 Toggle(isOn: $appModel.showsMetalIK) {
-                    Text("Show Metal IK").padding(20)
+                    Text("Metal IK / Rendering").padding(20)
+                }
+                Toggle(isOn: $appModel.showsMixedIK) {
+                    Text("RealityKit IK / Metal Rendering").padding(20)
                 }
             }
             .buttonBorderShape(.roundedRectangle)

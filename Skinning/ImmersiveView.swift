@@ -65,6 +65,9 @@ struct ImmersiveView: View {
                 let L_hipbone = jointsRoot.findEntity(named: "L_hipbone")!
                 let R_hipbone = jointsRoot.findEntity(named: "R_hipbone")!
 
+                let directMeshBufferCapture = IKDirectMeshBufferCapture(modelEntity: modelEntity)
+                directMeshBufferCapture.install()
+
                 let skeletonID = "skeleton1"
                 // order should match meshResourceContents.skeletons order
                 let joints: [Entity] = [jointsRoot, hip, chest, neck, head, L_cheek, R_cheek, L_clavicle, L_shoulder, L_elbow, L_wrist, R_clavicle, R_shoulder, R_elbow, R_wrist, L_hipbone, R_hipbone]
@@ -246,7 +249,62 @@ struct ImmersiveView: View {
                     let sphere = ModelEntity(mesh: .generateSphere(radius: radius), materials: [await screenMaterial(screenToPhysicalLUT: metalMap.rateMapDecodeTextureResource.map {.texture($0)})])
                     return sphere
                 }
+
+                // MARK: - RealityKit IK / Metal Rendering Mixed
+
+                puppetRoot.addChild(appModel.mixedIKEntity)
+                let mixedIKEntityLLImporter = try! USDZLowLevelMeshImporter(rootEntity: skeletonEntity, loadJointInfluences: false)
+                appModel.mixedIKEntity.addChild({
+                    let modelEntity: ModelEntity = try! mixedIKEntityLLImporter.emptyModelEntity()//.modelEntity()
+                    modelEntity.components.set(MetalMapSystem.Component(map: metalMap, llMesh: mixedIKEntityLLImporter.mesh))
+//
+//                    modelEntity.components.set(OpacityComponent(opacity: 0.3))
+                    return modelEntity
+                }())
+
+
+                // MARK: - initially enabled/disabled
+
+                appModel.realityKitIKEntity.isEnabled = appModel.showsRealityKitIK
+                appModel.metalIKEntity.isEnabled = appModel.showsMetalIK
+                appModel.mixedIKEntity.isEnabled = appModel.showsMixedIK
+
                 await root.addChild(screenSphere(radius: 10000))
+
+                // MARK: - copy RealityKit IK -> Metal mesh
+                Task {
+                    do {
+                        var buffer: (any MTLBuffer)?
+                        let device = MTLCreateSystemDefaultDevice()!
+                        let commandQueue = device.makeCommandQueue()!
+                        commandQueue.label = "Mixed Blit"
+                        while !Task.isCancelled {
+                            try await Task.sleep(for: .seconds(0.02))
+                            guard let buffer else {
+                                buffer = directMeshBufferCapture.read()
+                                continue
+                            }
+                            let commandBuffer = commandQueue.makeCommandBuffer()!
+                            let blit = commandBuffer.makeBlitCommandEncoder()!
+                            let destination = mixedIKEntityLLImporter.mesh.read(bufferIndex: 0, using: commandBuffer)// ..replace(bufferIndex: 0, using: commandBuffer)
+                            let elementStride = MemoryLayout<(Float, Float, Float)>.stride
+                            let bufferStride = elementStride * 4
+                            for i in 0..<(directMeshBufferCapture.length / bufferStride) {
+                                blit.copy(
+                                    from: buffer,
+                                    sourceOffset: i * elementStride,
+                                    to: destination,
+                                    destinationOffset: i * MemoryLayout<USDZLowLevelMeshImporter.Vertex>.stride,
+                                    size: elementStride,
+                                )
+                            }
+                            blit.endEncoding()
+                            commandBuffer.commit()
+                        }
+                    } catch {
+                        NSLog("%@", "abort \(String(describing: error))")
+                    }
+                }
             }
         }
         .task {

@@ -23,8 +23,10 @@ class AppModel {
                                vertical: [0.01, 0.01, 0.1, 1, 0.1, 0.01, 0.01]))
 #endif
     var showsRealityKitIK: Bool = true {didSet {realityKitIKEntity.isEnabled = showsRealityKitIK}}
-    var showsMetalIK: Bool = true {didSet {metalIKEntity.isEnabled = showsMetalIK}}
+    var showsMetalIK: Bool = false {didSet {metalIKEntity.isEnabled = showsMetalIK}}
+    var showsMixedIK: Bool = true {didSet {mixedIKEntity.isEnabled = showsMixedIK}}
     let realityKitIKEntity: Entity = .init()
     let metalIKEntity: Entity = .init()
+    let mixedIKEntity: Entity = .init()
     var upperLimbVisibility: Bool = false
 }

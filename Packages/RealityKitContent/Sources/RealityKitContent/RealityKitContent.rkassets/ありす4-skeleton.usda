@@ -13,7 +13,7 @@ def Xform "Root"
     reorder nameChildren = ["arisu", "joints"]
     def "arisu" (
         active = true
-        references = @../../../../../../../../../../../Developer/github/dayo.../Packages/RealityKitContent/Sources/RealityKitContent/RealityKitContent.rkassets/ありす4.usdz@
+        references = @ありす4.usdz@
     )
     {
         float3 xformOp:scale = (1, 1, 1)
